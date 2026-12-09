@@ -1,7 +1,7 @@
 {
   "name": "dsh-web-inspect",
   "kind": "dsh-plugin",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Element inspector and inline comment pins for the DSH (DeepSeek Harness) right-sidebar HTML preview: pick elements, leave inline comments, and auto-insert CSS selector, comment, HTML snippet, box and computed styles into the session as folded reference chips.",
   "license": "MIT",
   "homepage": "https://github.com/metaimagine/dsh-web-inspect",
