@@ -7,14 +7,14 @@
 
 <p align="center"><sub>Inline Comment Pins &amp; Multi-Element Review · Instant Folded Composer Chips · Box Model &amp; ↑/↓ DOM Navigation · Chip Cross-Highlight · Opaque-Origin Sandbox</sub></p>
 
-![Click Inspect element → hover box model → click element to leave a comment → folded chip & pin auto-inserted](assets/demo.gif?v=20261209)
+![Click inspect icon → hover box model → click element to leave a comment → folded chip & pin auto-inserted](assets/demo.gif?v=20261209b)
 
 <p align="center">
   <a href="https://www.npmjs.com/package/dsh-web-inspect"><img src="https://img.shields.io/npm/v/dsh-web-inspect.svg?style=flat-square" alt="npm version"></a>
   <a href="https://github.com/metaimagine/dsh-web-inspect/blob/main/LICENSE"><img src="https://img.shields.io/npm/l/dsh-web-inspect.svg?style=flat-square" alt="license"></a>
   <a href="https://github.com/metaimagine/dsh-web-inspect"><img src="https://img.shields.io/badge/GitHub-metaimagine%2Fdsh--web--inspect-181717?style=flat-square&logo=github" alt="GitHub"></a>
   <img src="https://img.shields.io/badge/DSH-Web%20plugin-4B6BFF?style=flat-square" alt="DSH Web plugin">
-  <img src="https://img.shields.io/badge/e2e-31%20checks%20passing-brightgreen?style=flat-square" alt="e2e checks">
+  <img src="https://img.shields.io/badge/e2e-32%20checks%20passing-brightgreen?style=flat-square" alt="e2e checks">
 </p>
 
 <p align="center">
@@ -109,10 +109,10 @@ dsh plugin --profile web list   # or: ls ~/.dsh/profiles/web/node_modules | grep
 6. Add any overall intent and send. The bubble stays folded, the model receives every comment with full element context, and sent pins automatically clear from the preview.
 
 <p align="center">
-<img src="assets/howto.png?v=20261209" alt="Annotated walkthrough: 1 Inspect element toggle with active comment count badge, 2 inline comment box on #shape-round alongside pinned #1 comment on div.topbar, 3 auto-inserted folded <#1 div.topbar> chip in the composer" width="1100">
+<img src="assets/howto.png?v=20261209b" alt="Annotated walkthrough: 1 icon-only inspect toggle button (active blue with comment count badge), 2 inline comment box on #shape-round alongside pinned #1 comment on div.topbar, 3 auto-inserted folded <#1 div.topbar> chip in the composer" width="1100">
 </p>
 
-<p align="center"><sub>① Turn on <b>Inspect element</b> (<code>Alt+Shift+C</code>; badge tracks active pins) · ② click elements to pin inline comments (<code>#1</code> pinned on <code>div.topbar</code>, <code>#2</code> comment box open on <code>button#shape-round</code>) · ③ each comment auto-inserts as a folded <code>&lt;#1 div.topbar&gt;</code> chip in the composer — hover to cross-highlight, send with full element context.</sub></p>
+<p align="center"><sub>① Toggle the crosshair inspect icon (<code>Alt+Shift+C</code>; lights up blue when active and shows pin count) · ② click elements to pin inline comments (<code>#1</code> pinned on <code>div.topbar</code>, <code>#2</code> comment box open on <code>button#shape-round</code>) · ③ each comment auto-inserts as a folded <code>&lt;#1 div.topbar&gt;</code> chip in the composer — hover to cross-highlight, send with full element context.</sub></p>
 
 ## When to use this
 

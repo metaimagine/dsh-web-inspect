@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-09T15:37:39.264Z",
+  "capturedAt": "2026-12-09T15:55:30.893Z",
   "viewport": {
     "width": 1280,
     "height": 820,
@@ -10,21 +10,21 @@
   "fps": 15,
   "durationSeconds": 8.2,
   "gif": {
-    "bytes": 551487,
+    "bytes": 550505,
     "width": 960,
     "height": 788,
     "colors": 128,
     "paletteWidth": 960
   },
   "mp4": {
-    "bytes": 227233,
+    "bytes": 222544,
     "width": 1440,
     "height": 1182,
     "crf": 20
   },
   "luminance": {
-    "min": 217.481,
-    "max": 225.456
+    "min": 217.496,
+    "max": 225.492
   },
   "blackFrames": [],
   "blankFrames": [],
@@ -33,19 +33,19 @@
     "loudest": [
       {
         "index": 24,
-        "diff": 7.67511
+        "diff": 7.67354
       },
       {
         "index": 25,
-        "diff": 7.24588
+        "diff": 7.24583
       },
       {
         "index": 28,
-        "diff": 6.88543
+        "diff": 6.88443
       },
       {
         "index": 30,
-        "diff": 5.93147
+        "diff": 5.93285
       }
     ]
   },

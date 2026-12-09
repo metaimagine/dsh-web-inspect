@@ -7,14 +7,14 @@
 
 <p align="center"><sub>元素内联批注与多处连续标注 · 折叠 chip 自动入框 · 盒模型与 ↑/↓ 父子导航 · chip 悬停反向高亮 · 不透明源沙箱</sub></p>
 
-![点开检查元素 → 悬停盒模型 → 单击元素写批注 → 自动插入折叠引用 chip 并留下批注图钉](assets/demo.gif?v=20261209)
+![点开准星检查图标 → 悬停盒模型 → 单击元素写批注 → 自动插入折叠引用 chip 并留下批注图钉](assets/demo.gif?v=20261209b)
 
 <p align="center">
   <a href="https://www.npmjs.com/package/dsh-web-inspect"><img src="https://img.shields.io/npm/v/dsh-web-inspect.svg?style=flat-square" alt="npm version"></a>
   <a href="https://github.com/metaimagine/dsh-web-inspect/blob/main/LICENSE"><img src="https://img.shields.io/npm/l/dsh-web-inspect.svg?style=flat-square" alt="license"></a>
   <a href="https://github.com/metaimagine/dsh-web-inspect"><img src="https://img.shields.io/badge/GitHub-metaimagine%2Fdsh--web--inspect-181717?style=flat-square&logo=github" alt="GitHub"></a>
   <img src="https://img.shields.io/badge/DSH-Web%20plugin-4B6BFF?style=flat-square" alt="DSH Web plugin">
-  <img src="https://img.shields.io/badge/e2e-31%20checks%20passing-brightgreen?style=flat-square" alt="e2e checks">
+  <img src="https://img.shields.io/badge/e2e-32%20checks%20passing-brightgreen?style=flat-square" alt="e2e checks">
 </p>
 
 <p align="center">
@@ -98,10 +98,10 @@ dsh plugin --profile web list   # 或：ls ~/.dsh/profiles/web/node_modules | gr
 6. 补充整体意图后发送。气泡里仍是折叠 chip，模型收到每条批注与完整元素上下文，页面上已发送的批注图钉会自动清空。
 
 <p align="center">
-<img src="assets/howto.png?v=20261209" alt="带批注的操作示意：① 预览头部「检查元素」开关与批注计数、② 元素上的 #1 批注气泡与正在编辑的 #2 批注框、③ 自动插入输入框的折叠 <#1 div.topbar> 引用 chip" width="1100">
+<img src="assets/howto.png?v=20261209b" alt="带批注的操作示意：① 预览头部纯图标检查开关（开启后实心蓝色高亮并显示批注数）、② 元素上的 #1 批注气泡与正在编辑的 #2 批注框、③ 自动插入输入框的折叠 <#1 div.topbar> 引用 chip" width="1100">
 </p>
 
-<p align="center"><sub>① 点右上角「检查元素」（<code>Alt+Shift+C</code>，数字徽标显示当前批注数） · ② 单击元素直接写批注（<code>div.topbar</code> 上已固定 <code>#1</code> 气泡，<code>button#shape-round</code> 上展开 <code>#2</code> 批注框） · ③ 添加批注即自动生成折叠 <code>&lt;#1 div.topbar&gt;</code> chip 插入输入框，悬停可反向高亮，发送时附带完整元素上下文。</sub></p>
+<p align="center"><sub>① 点右上角准星开关图标（<code>Alt+Shift+C</code>，开启后蓝色高亮并显示批注数） · ② 单击元素直接写批注（<code>div.topbar</code> 上已固定 <code>#1</code> 气泡，<code>button#shape-round</code> 上展开 <code>#2</code> 批注框） · ③ 添加批注即自动生成折叠 <code>&lt;#1 div.topbar&gt;</code> chip 插入输入框，悬停可反向高亮，发送时附带完整元素上下文。</sub></p>
 
 ## 何时使用这个插件
 

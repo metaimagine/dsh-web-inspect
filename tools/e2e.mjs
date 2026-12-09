@@ -1347,8 +1347,10 @@ async function main() {
       `「检查元素」 button not found in the preview tab header — the extension-priority renderer did not install its document actions. diagnostics: ${JSON.stringify(diagnostics)}; console errors: ${JSON.stringify(consoleErrors.slice(0, 5))}`,
     );
   }
-  const toggleLabel = await evaluate(`document.querySelector(${JSON.stringify(RENDERER_TOGGLE)})?.innerText?.trim() ?? ''`);
-  if (toggleLabel !== '检查元素') throw new StepFailure(`toggle label is "${toggleLabel}", expected "检查元素" (zh locale)`);
+  const toggleLabel = await evaluate(`document.querySelector(${JSON.stringify(RENDERER_TOGGLE)})?.getAttribute('aria-label')?.trim() ?? ''`);
+  const toggleText = await evaluate(`document.querySelector(${JSON.stringify(RENDERER_TOGGLE)})?.innerText?.trim() ?? ''`);
+  if (toggleLabel !== '检查元素') throw new StepFailure(`toggle aria-label is "${toggleLabel}", expected "检查元素" (zh locale)`);
+  if (toggleText !== '') throw new StepFailure(`toggle button should be icon-only when 0 pins, found text "${toggleText}"`);
 
   // Record the postMessage traffic in BOTH realms before toggling: the parent
   // must only talk to the opaque iframe through `postMessage`, never through
