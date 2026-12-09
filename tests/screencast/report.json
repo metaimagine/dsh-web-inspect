@@ -1,55 +1,55 @@
 {
-  "capturedAt": "2026-11-22T13:45:49.042Z",
+  "capturedAt": "2026-12-09T15:37:39.264Z",
   "viewport": {
     "width": 1280,
     "height": 820,
     "dpr": 2,
     "cropHeight": null
   },
-  "frames": 102,
+  "frames": 123,
   "fps": 15,
-  "durationSeconds": 6.8,
+  "durationSeconds": 8.2,
   "gif": {
-    "bytes": 634431,
+    "bytes": 551487,
     "width": 960,
     "height": 788,
     "colors": 128,
     "paletteWidth": 960
   },
   "mp4": {
-    "bytes": 200934,
+    "bytes": 227233,
     "width": 1440,
     "height": 1182,
     "crf": 20
   },
   "luminance": {
-    "min": 218.349,
-    "max": 225.369
+    "min": 217.481,
+    "max": 225.456
   },
   "blackFrames": [],
   "blankFrames": [],
   "flicker": {
-    "medianDiff": 0,
+    "medianDiff": 0.00799492,
     "loudest": [
       {
-        "index": 87,
-        "diff": 9.93928
+        "index": 24,
+        "diff": 7.67511
       },
       {
-        "index": 20,
-        "diff": 8.61168
+        "index": 25,
+        "diff": 7.24588
+      },
+      {
+        "index": 28,
+        "diff": 6.88543
       },
       {
         "index": 30,
-        "diff": 7.12382
-      },
-      {
-        "index": 29,
-        "diff": 6.99706
+        "diff": 5.93147
       }
     ]
   },
-  "loopSeam": 0,
+  "loopSeam": 7.9958,
   "qcFrames": [
     "/Users/care/Projects/dsh-inspect-plugin/tests/screencast/qc/qc-01.png",
     "/Users/care/Projects/dsh-inspect-plugin/tests/screencast/qc/qc-02.png",
@@ -62,9 +62,9 @@
     "qc-01.png": 6,
     "qc-02.png": 26,
     "qc-03.png": 45,
-    "qc-04.png": 62,
-    "qc-05.png": 80,
-    "qc-06.png": 101
+    "qc-04.png": 65,
+    "qc-05.png": 98,
+    "qc-06.png": 122
   },
   "contactSheet": "/Users/care/Projects/dsh-inspect-plugin/tests/screencast/qc/contact-sheet.png"
 }

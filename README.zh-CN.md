@@ -2,12 +2,12 @@
 
 [English](./README.md) | **中文**
 
-<p align="center"><strong>给 DSH 右侧栏 HTML 预览用的元素检查器。</strong><br/>
-<em>直接指给模型看「这个元素」，不用手抄 CSS。</em></p>
+<p align="center"><strong>给 DSH 右侧栏 HTML 预览用的元素检查与批注插件。</strong><br/>
+<em>点元素直接写批注，自动折成上下文 chip 插入输入框，不用手抄 CSS。</em></p>
 
-<p align="center"><sub>悬停高亮 · 单击选中 · 折叠引用块进输入框 · 不透明源沙箱</sub></p>
+<p align="center"><sub>元素内联批注与多处连续标注 · 折叠 chip 自动入框 · 盒模型与 ↑/↓ 父子导航 · chip 悬停反向高亮 · 不透明源沙箱</sub></p>
 
-![点开检查元素 → 悬停描边 → 单击 → 输入框出现折叠引用 chip](assets/demo.gif)
+![点开检查元素 → 悬停盒模型 → 单击元素写批注 → 自动插入折叠引用 chip 并留下批注图钉](assets/demo.gif?v=20261209)
 
 <p align="center">
   <a href="https://www.npmjs.com/package/dsh-web-inspect"><img src="https://img.shields.io/npm/v/dsh-web-inspect.svg?style=flat-square" alt="npm version"></a>
@@ -22,50 +22,45 @@
 </p>
 
 `dsh-web-inspect` 是 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) Web 客户端插件。
-在右侧栏预览 HTML 文件时打开「检查元素」：鼠标悬停的节点会被描边，并显示 `tag#id.class 宽×高`
-的提示；单击即可把该元素的上下文以**一个折叠引用块**插入当前会话输入框——交互感与官方「引用文本」一致，
-但不会替你发送。消息发出时，模型收到的仍是完整 Markdown 上下文（选择器、HTML、计算样式、文本、定位祖先）。
+在右侧栏预览 HTML 文件时打开「检查元素」（`Alt+Shift+C`）：悬停即可看到元素的实时描边、padding/margin 盒模型与 `tag#id.class 宽×高` 尺寸提示（可用 `↑`/`↓` 或 `Alt+滚轮` 切换父子层级）；单击元素直接弹出**内联批注框**，写完修改意见（或留空直接引用）按回车，就会**立即自动作为折叠 chip 插入输入框**（如 `<#1 div.topbar>`），同时在元素旁留下带编号的批注图钉，方便连续标注多处修改。发送时，模型会收到每条批注以及对应的完整元素 Markdown 上下文（选择器、HTML、计算样式、内外边距、文本、定位祖先），且绝不会替你自动发送。
 
-## 为什么需要它
+## 核心亮点
 
-你正看着 HTML 预览，想让它改一块区域：
+你正看着 HTML 预览，想一口气提几处视觉修改：
 
-> 「把**这张卡片**的圆角加大、背景调亮一点，12px 内边距保持不变。」
+> 「把**这个顶栏**圆角加大、底色再柔和一点，顺便把**这个按钮**的圆角改成 12px。」
 
-用文字描述意味着要手抄选择器和计算样式——慢，还容易错。如果你用过 Chrome DevTools 的「检查元素」选取器，
-这里就是同一个手势，只是指向你的 AI 会话：点了就指到了。模型拿到的是你指的那个节点（选择器、HTML、
-非默认计算样式、`data-*` 线索、尺寸），你只需要补一句意图。
+用文字描述意味着要手抄选择器和计算样式——慢，还容易错。`dsh-web-inspect` 把 Chrome DevTools 的元素选取和 Figma 式的内联批注带进了 AI 对话：
 
-- **元素级指代**：指的不是「这个文件」，而是渲染结果里的具体节点。
-- **输入框保持干净**：显示一个 chip（如 `<h1>`），而不是一屏 Markdown。
-- **不会自动发送**：chip 只落在输入框里，你确认、补充意图，再按发送。
-- **预览始终在沙箱里**：页面被放在不透明源 iframe 中渲染，被检查的 HTML 读不到你的 DSH 会话、
-  cookie、localStorage 或应用 DOM。
+- **元素内联批注 & 多处连续标注**：点元素直接写批注、留编号图钉，检查模式保持开启可连续标注多处；点已有图钉随时编辑（实时同步更新对应 chip）或删除，发送后已发图钉自动清空。
+- **折叠 chip 自动入框**：添加批注即自动落入输入框（如 `<#1 div.topbar>`），告别满屏 Markdown，且不自动发送，方便继续补充整体意图。
+- **DevTools 级定位体验**：实时 padding/margin 盒模型可视化、`↑`/`↓` 与 `Alt+滚轮` 父子元素导航、`Alt+Shift+C` 快捷开关、悬停 chip 反向高亮预览元素、文件重载自动记住滚动位置。
+- **严格不透明源沙箱**：预览始终运行在 `sandbox="allow-scripts"`（无 `allow-same-origin`）的不透明源 iframe 中，被检查页面读不到你的 DSH 会话、cookie、localStorage 或应用 DOM。
 
 ## 工作原理
 
 ```text
-┌─────────────── DSH Web 应用（你的会话） ─────────────────┐
-│  右侧栏                                                   │
-│  ┌─ 文档预览（本插件接管的渲染器）─────────────────────┐  │
-│  │  ┌─ iframe sandbox="allow-scripts"（不透明源）──┐  │  │
-│  │  │  你的 HTML + 注入的检查器 runtime            │  │  │
-│  │  │  悬停描边 · tooltip · 点击捕获               │  │  │
-│  │  └─────────────────┬────────────────────────────┘  │  │
-│  │        postMessage │ ready / select / exit         │  │
-│  └────────────────────┼───────────────────────────────┘  │
-│   父窗口：生成 Markdown → 插入引用 chip                    │
-│   输入框： [<h1#doc-title>]  ← 你补意图，再发送            │
-└───────────────────────────────────────────────────────────┘
+┌─────────────── DSH Web 应用（你的会话） ───────────────────┐
+│  右侧栏                                                     │
+│  ┌─ 文档预览（本插件接管的渲染器）───────────────────────┐  │
+│  │  ┌─ iframe sandbox="allow-scripts"（不透明源）─────┐  │  │
+│  │  │  你的 HTML + 注入的检查器 runtime               │  │  │
+│  │  │  盒模型 · ↑/↓ 导航 · 元素内联批注框与图钉       │  │  │
+│  │  └────────────────────┬────────────────────────────┘  │  │
+│  │           postMessage │ ready / pinSave / flash / exit│  │
+│  └───────────────────────┼───────────────────────────────┘  │
+│   父窗口：批注 + 元素上下文 → Markdown → 自动插入折叠 chip  │
+│   输入框：[<#1 div.topbar>] [<#2 button#shape-round>]       │
+└─────────────────────────────────────────────────────────────┘
 ```
 
 1. **接管渲染器**：以 `priority: "extension"` 注册 HTML 渲染器，优先级高于内置 `.html` / `.htm`
-   预览器。新打开的预览 tab 走本插件；tab 头部会多一个「检查元素」开关。
+   预览器。新打开的预览 tab 走本插件；tab 头部带有「检查元素」开关与当前批注数量徽标。
 2. **不透明源预览**：文档挂在一个 sandbox 恰为 `allow-scripts`（没有 `allow-same-origin`）的 iframe 中。
    检查器 runtime 被注入 srcdoc 文档（兼容有无 `<head>`、带 `<base>`、只有 doctype 的页面）。
-3. **只走 postMessage**：runtime 在 iframe 内绘制 overlay，把选中的元素以 JSON 通过 `postMessage` 上报；
-   父窗口从不读取 `contentDocument`（实测为 `null`，双向访问都抛 `SecurityError`）。父窗口只负责
-   生成 Markdown、插入 chip，且从不 submit。
+3. **只走 postMessage**：runtime 在 iframe 内绘制盒模型 overlay、批注框与编号图钉，把批注和元素元数据
+   以 JSON 通过 `postMessage` 上报；父窗口从不读取 `contentDocument`（实测为 `null`，双向访问都抛
+   `SecurityError`），只负责生成 Markdown、自动插入折叠 chip，且从不 submit。
 
 ## 安装
 
@@ -103,10 +98,10 @@ dsh plugin --profile web list   # 或：ls ~/.dsh/profiles/web/node_modules | gr
 6. 补充整体意图后发送。气泡里仍是折叠 chip，模型收到每条批注与完整元素上下文，页面上已发送的批注图钉会自动清空。
 
 <p align="center">
-<img src="assets/howto.png?v=20261123" alt="带批注的操作示意：① 预览头部「检查元素」开关、② 悬停元素时的描边与 div.topbar 618×48 提示、③ 输入框里那个折叠的 div.topbar 引用块" width="1100">
+<img src="assets/howto.png?v=20261209" alt="带批注的操作示意：① 预览头部「检查元素」开关与批注计数、② 元素上的 #1 批注气泡与正在编辑的 #2 批注框、③ 自动插入输入框的折叠 <#1 div.topbar> 引用 chip" width="1100">
 </p>
 
-<p align="center"><sub>① 点右上角「检查元素」 · ② 悬停定位：元素被描边，tooltip 显示 <code>tag#id.class W×H</code>（尺寸是实测盒子，随视口宽度变化） · ③ 单击一次，输入框里就多一个折叠引用块；模型侧收到的仍是完整上下文。</sub></p>
+<p align="center"><sub>① 点右上角「检查元素」（<code>Alt+Shift+C</code>，数字徽标显示当前批注数） · ② 单击元素直接写批注（<code>div.topbar</code> 上已固定 <code>#1</code> 气泡，<code>button#shape-round</code> 上展开 <code>#2</code> 批注框） · ③ 添加批注即自动生成折叠 <code>&lt;#1 div.topbar&gt;</code> chip 插入输入框，悬停可反向高亮，发送时附带完整元素上下文。</sub></p>
 
 ## 何时使用这个插件
 

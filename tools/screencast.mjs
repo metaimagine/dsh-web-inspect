@@ -59,7 +59,7 @@ const DEFAULTS = {
   colors: 128,
   frames: join(REPO_ROOT, 'tests', 'screencast'),
   assets: join(REPO_ROOT, 'assets'),
-  duration: 6.6,
+  duration: 8.2,
   timeout: 45_000,
   stepTimeout: 15_000,
   keepChrome: false,
@@ -211,7 +211,8 @@ async function launchChrome({ chromePath, userDataDir, headless }) {
     '--no-service-autorun',
     '--disable-features=Translate,MediaRouter',
     '--remote-allow-origins=*',
-    '--window-size=1440,900',
+    `--window-size=${opts.width},${opts.height}`,
+    `--force-device-scale-factor=${opts.dpr}`,
     ...(headless ? ['--headless=new', '--disable-gpu', '--hide-scrollbars'] : []),
     'about:blank',
   ];
@@ -494,8 +495,33 @@ async function previewPoint(selector) {
 }
 
 async function mouseClickAt(x, y) {
-  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 }, sessionId);
-  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 }, sessionId);
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rx, y: ry, button: 'none', buttons: 0, pointerType: 'mouse' }, sessionId);
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: rx, y: ry, button: 'left', buttons: 1, clickCount: 1, pointerType: 'mouse' }, sessionId);
+  await sleep(45);
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rx, y: ry, button: 'left', buttons: 0, clickCount: 1, pointerType: 'mouse' }, sessionId);
+}
+
+/**
+ * Click an element inside the opaque OOPIF preview: first via real CDP mouse
+ * input, then falling back to an in-frame MouseEvent('click') if headless
+ * Chrome drops the cross-process click.
+ */
+async function clickInPreview(selector, pt, verifyExpr) {
+  await mouseClickAt(pt.x, pt.y);
+  await sleep(160);
+  const ok = (await evalInPreview(verifyExpr)).value === true;
+  if (ok) return;
+  const frameRect = await rectOf(INSPECT_FRAME);
+  const clientX = Math.round(pt.x - (frameRect?.x ?? 0));
+  const clientY = Math.round(pt.y - (frameRect?.y ?? 0));
+  await evalInPreview(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (el === null) return false;
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: ${clientX}, clientY: ${clientY} }));
+    return true;
+  })()`);
 }
 
 async function closeInspectPopover() {
@@ -673,15 +699,21 @@ const pad = (index) => String(index).padStart(4, '0');
 
 // The scripted timeline, in virtual seconds. Every beat is a frame index at
 // 15 fps, so the recording is the same on every machine.
+const DEMO_COMMENT = '圆角加大，底色再柔和一点';
+const STILL_SECOND_TARGET = '#shape-round';
+const STILL_SECOND_COMMENT = '把圆角改成 12px';
 const TL = {
-  toToggle: [0.70, 1.35],
-  clickToggle: 1.40,
-  toTarget: [1.95, 2.95],
-  clickTarget: 3.70,
-  closePopover: 4.10,
-  toChip: [4.55, 5.30],
-  reset: 5.85,
-  back: [5.90, 6.35],
+  toToggle: [0.55, 1.15],
+  clickToggle: 1.20,
+  toTarget: [1.65, 2.50],
+  clickTarget: 3.10,
+  typeStart: 3.45,
+  typeEnd: 4.55,
+  toSave: [4.75, 5.25],
+  clickSave: 5.30,
+  toChip: [5.85, 6.60],
+  reset: 7.45,
+  back: [7.50, 7.95],
 };
 
 // ---------------------------------------------------------------------------
@@ -853,7 +885,7 @@ async function captureFrame(clip, index) {
     format: 'png',
     fromSurface: true,
     captureBeyondViewport: false,
-    clip: { x: clip.x, y: clip.y, width: clip.width, height: clip.height, scale: opts.dpr },
+    clip: { x: clip.x, y: clip.y, width: clip.width, height: clip.height, scale: 1 },
   }, sessionId);
   const file = join(framesDir, `${pad(index)}.png`);
   writeFileSync(file, Buffer.from(result.data, 'base64'));
@@ -1011,7 +1043,7 @@ async function seamDistance(firstFile, lastFile) {
 
 async function selfCheck({ gif, mp4, totalFrames, seam }) {
   mkdirSync(qcDir, { recursive: true });
-  const picks = [6, 26, 45, 62, 80, totalFrames - 1].filter((index) => index >= 0 && index < totalFrames);
+  const picks = [6, 26, 45, 65, 98, totalFrames - 1].filter((index) => index >= 0 && index < totalFrames);
   const qcFrames = [];
   const qcIndex = {};
   for (const [order, index] of picks.entries()) {
@@ -1086,7 +1118,7 @@ async function boot() {
   trackFrameContexts();
   await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, sessionId);
   await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] }, sessionId);
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: opts.width, height: opts.height, deviceScaleFactor: opts.dpr, mobile: false }, sessionId);
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: opts.width, height: opts.height, deviceScaleFactor: 0, mobile: false }, sessionId);
   await cdp.send('Network.setCookie', {
     name: cookie.name, value: cookie.value, url: `${opts.gui}/`, path: '/',
     httpOnly: true, sameSite: 'Strict', expires: (Date.now() + 30 * 864e5) / 1000,
@@ -1125,7 +1157,8 @@ async function pressBackspace() {
 /** Put the UI back into the same state frame 0 should show. */
 async function prepareStartState() {
   await dismissErrorToasts();
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  await evaluate(`(() => { document.querySelector('[data-dsh-web-inspect-clear-pins]')?.click(); return true; })()`);
+  for (let attempt = 0; attempt < 5; attempt += 1) {
     const chips = await chipRects();
     if (chips.length === 0) break;
     await focusComposer();
@@ -1164,18 +1197,38 @@ async function capture() {
     width: Math.round(opts.width - Math.round(chatRect.x) - 1),
     height: opts.cropHeight === null ? opts.height : Math.min(opts.cropHeight, opts.height),
   };
-  log(`  crop ${clip.width}×${clip.height} css → ${clip.width * opts.dpr ** 2}×${clip.height * opts.dpr ** 2} px (dpr ${opts.dpr} × clip scale ${opts.dpr}) · frame at ${Math.round(frameRect.x)},${Math.round(frameRect.y)}`);
+  log(`  crop ${clip.width}×${clip.height} css → ${clip.width * opts.dpr}×${clip.height * opts.dpr} px (dpr ${opts.dpr}) · frame at ${Math.round(frameRect.x)},${Math.round(frameRect.y)}`);
 
   const togglePt = centerOf(toggleRect);
   const targetPt = centerOf(targetRect);
   const startPt = { x: Math.round(frameRect.x + 26), y: Math.round(frameRect.y + 16) };
-  const chipGuess = { x: Math.round(composerRect.x + 52), y: Math.round(composerRect.y + composerRect.height / 2) };
+  const saveGuess = { x: Math.round(targetPt.x + 80), y: Math.round(targetPt.y + 96) };
+  const chipGuess = { x: Math.round(composerRect.x + 68), y: Math.round(composerRect.y + composerRect.height / 2) };
 
   const legToToggle = { t0: TL.toToggle[0], t1: TL.toToggle[1], from: startPt, to: togglePt };
   const legToTarget = { t0: TL.toTarget[0], t1: TL.toTarget[1], from: togglePt, to: targetPt };
-  const legToChip = { t0: TL.toChip[0], t1: TL.toChip[1], from: targetPt, to: chipGuess };
+  const legToSave = { t0: TL.toSave[0], t1: TL.toSave[1], from: targetPt, to: saveGuess };
+  const legToChip = { t0: TL.toChip[0], t1: TL.toChip[1], from: saveGuess, to: chipGuess };
   const legBack = { t0: TL.back[0], t1: TL.back[1], from: chipGuess, to: startPt };
-  const legs = [legToToggle, legToTarget, legToChip, legBack];
+  const legs = [legToToggle, legToTarget, legToSave, legToChip, legBack];
+
+  const typeEvents = Array.from(DEMO_COMMENT).map((_, idx, chars) => {
+    const partial = chars.slice(0, idx + 1).join('');
+    const t = TL.typeStart + ((TL.typeEnd - TL.typeStart) * idx) / Math.max(1, chars.length - 1);
+    return {
+      at: t,
+      label: `type "${partial}"`,
+      run: async () => {
+        await evalInPreview(`(() => {
+          const input = document.querySelector('.__dsh_web_inspect_note_input');
+          if (input === null) return false;
+          input.value = ${JSON.stringify(partial)};
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          return true;
+        })()`);
+      },
+    };
+  });
 
   const events = [
     {
@@ -1185,9 +1238,7 @@ async function capture() {
         await pulsePointer();
         await mouseClickAt(togglePt.x, togglePt.y);
         await waitUntil(async () => (await evaluate(`document.querySelector(${JSON.stringify(RENDERER_TOGGLE)})?.getAttribute('data-on') === 'true'`)), { timeout: 5_000, label: 'inspect mode on' });
-        // Inspect mode adds a guidance banner above the preview, pushing the
-        // iframe down: re-measure so the pointer lands on the real element.
-        await sleep(220);
+        await sleep(200);
         const shifted = centerOf(await inFrameRect(opts.target));
         targetPt.x = shifted.x;
         targetPt.y = shifted.y;
@@ -1196,30 +1247,45 @@ async function capture() {
     },
     {
       at: TL.clickTarget,
-      label: `click ${opts.target}`,
+      label: `click ${opts.target} (open comment box)`,
       run: async () => {
-        // Measure once more right before the press: the banner text changes
-        // height between "hover to inspect" and "element selected".
         const fresh = centerOf(await inFrameRect(opts.target));
         targetPt.x = fresh.x;
         targetPt.y = fresh.y;
         await movePointer(targetPt);
         await evaluate(`(() => { window.__demoCursor?.press(true); return true; })()`);
         await pulsePointer();
-        await mouseClickAt(targetPt.x, targetPt.y);
+        await clickInPreview(opts.target, targetPt, `document.querySelector('[data-dsh-web-inspect-note-editor]') !== null`);
+        await evaluate(`(() => { window.__demoCursor?.press(false); return true; })()`);
+        await waitUntil(async () => (await evalInPreview(`document.querySelector('[data-dsh-web-inspect-note-editor]') !== null`)).value === true, { timeout: 6_000, label: 'comment box opened' });
+        await sleep(120);
+        const saveRect = await inFrameRect('.__dsh_web_inspect_note_btn[data-kind="save"]');
+        const savePt = centerOf(saveRect);
+        legToSave.from = { ...targetPt };
+        legToSave.to = savePt;
+        legToChip.from = savePt;
+        log(`  ✔ comment box opened (save btn at ${Math.round(savePt.x)},${Math.round(savePt.y)})`);
+      },
+    },
+    ...typeEvents,
+    {
+      at: TL.clickSave,
+      label: 'click 添加批注',
+      run: async () => {
+        const saveRect = await inFrameRect('.__dsh_web_inspect_note_btn[data-kind="save"]');
+        const savePt = centerOf(saveRect);
+        await movePointer(savePt);
+        await evaluate(`(() => { window.__demoCursor?.press(true); return true; })()`);
+        await pulsePointer();
+        await clickInPreview('.__dsh_web_inspect_note_btn[data-kind="save"]', savePt, `document.querySelector('[data-dsh-web-inspect-note-editor]') === null`);
         await evaluate(`(() => { window.__demoCursor?.press(false); return true; })()`);
         await waitUntil(async () => (await chipRects()).length > 0, { timeout: 8_000, label: 'reference chip in the composer' });
         const chips = await chipRects();
         const chip = chips[chips.length - 1];
         legToChip.to = centerOf(chip);
         legBack.from = centerOf(chip);
-        log(`  ✔ chip captured (${Math.round(chip.width)}×${Math.round(chip.height)} css)`);
+        log(`  ✔ chip auto-inserted (${Math.round(chip.width)}×${Math.round(chip.height)} css)`);
       },
-    },
-    {
-      at: TL.closePopover,
-      label: 'close inspect popover',
-      run: async () => { await closeInspectPopover().catch(() => {}); },
     },
     {
       at: TL.reset,
@@ -1396,18 +1462,44 @@ async function captureStill() {
 
   await evaluate(`(() => { window.__demoCursor?.press(true); return true; })()`);
   await pulsePointer();
-  await mouseClickAt(targetPt.x, targetPt.y);
+  await clickInPreview(opts.target, targetPt, `document.querySelector('[data-dsh-web-inspect-note-editor]') !== null`);
   await evaluate(`(() => { window.__demoCursor?.press(false); return true; })()`);
+  await waitUntil(async () => (await evalInPreview(`document.querySelector('[data-dsh-web-inspect-note-editor]') !== null`)).value === true, { timeout: 6_000, label: 'comment box opened for still' });
+  await evalInPreview(`(() => {
+    const input = document.querySelector('.__dsh_web_inspect_note_input');
+    if (input !== null) {
+      input.value = ${JSON.stringify(DEMO_COMMENT)};
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    document.querySelector('.__dsh_web_inspect_note_btn[data-kind="save"]')?.click();
+    return true;
+  })()`);
   await waitUntil(async () => (await chipRects()).length > 0, { timeout: 8_000, label: 'reference chip in the composer' });
-  const chips = await chipRects();
-  const chip = chips[chips.length - 1];
-  await sleep(300);
-  await closeInspectPopover().catch(() => {});
   await sleep(220);
+
+  // Open a second live comment box on #shape-round so the single static walkthrough
+  // shows all three states together: ① toggle with count badge, ② pinned #1 bubble
+  // + open #2 comment box, ③ folded <#1 div.topbar> chip in the composer.
+  const secondRect = await inFrameRect(STILL_SECOND_TARGET);
+  if (secondRect !== null) {
+    const secondPt = centerOf2(secondRect);
+    await movePointer(secondPt);
+    await sleep(160);
+    await clickInPreview(STILL_SECOND_TARGET, secondPt, `document.querySelector('[data-dsh-web-inspect-note-editor]') !== null`);
+    await waitUntil(async () => (await evalInPreview(`document.querySelector('[data-dsh-web-inspect-note-editor]') !== null`)).value === true, { timeout: 6_000, label: 'second comment box for still' });
+    await evalInPreview(`(() => {
+      const input = document.querySelector('.__dsh_web_inspect_note_input');
+      if (input !== null) {
+        input.value = ${JSON.stringify(STILL_SECOND_COMMENT)};
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return true;
+    })()`);
+    await sleep(200);
+  }
 
   // Static diagram: no synthetic pointer in the picture, the callouts carry the story.
   await evaluate(`(() => { const el = document.getElementById('__demo_cursor__'); if (el) el.style.display = 'none'; return true; })()`);
-  await movePointer(targetPt);
   await sleep(160);
 
   // Everything settles into its final geometry after selection, so re-measure
@@ -1426,12 +1518,12 @@ async function captureStill() {
   const rawAnnotated = join(rawDir, 'annotated.png');
 
   await flushPaint();
-  const plain = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false, clip: { ...clip, scale: opts.dpr } }, sessionId);
+  const plain = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false, clip: { ...clip, scale: 1 } }, sessionId);
   writeFileSync(rawNeat, Buffer.from(plain.data, 'base64'));
 
   await drawCallouts(toggleFinal, targetFinal, chipFinal);
   await flushPaint();
-  const annotated = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false, clip: { ...clip, scale: opts.dpr } }, sessionId);
+  const annotated = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false, clip: { ...clip, scale: 1 } }, sessionId);
   writeFileSync(rawAnnotated, Buffer.from(annotated.data, 'base64'));
 
   // Deliver at 1800 px wide (capture is 2x, so this is a 0.74x lanczos pass that

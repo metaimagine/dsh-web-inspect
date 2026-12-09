@@ -2,12 +2,12 @@
 
 **English** | [中文](./README.zh-CN.md)
 
-<p align="center"><strong>Element inspector for the DSH right-sidebar HTML preview.</strong><br/>
-<em>Point at the element you mean — don't transcribe its CSS.</em></p>
+<p align="center"><strong>Visual element inspector &amp; inline comment pins for the DSH right-sidebar HTML preview.</strong><br/>
+<em>Point at elements and leave inline comments — auto-inserts as folded context chips, no CSS transcription needed.</em></p>
 
-<p align="center"><sub>hover-highlight · click-to-select · folded reference chip in the composer · opaque-origin sandbox</sub></p>
+<p align="center"><sub>Inline Comment Pins &amp; Multi-Element Review · Instant Folded Composer Chips · Box Model &amp; ↑/↓ DOM Navigation · Chip Cross-Highlight · Opaque-Origin Sandbox</sub></p>
 
-![点开检查元素 → 悬停描边 → 单击 → 输入框出现折叠引用 chip](assets/demo.gif)
+![Click Inspect element → hover box model → click element to leave a comment → folded chip & pin auto-inserted](assets/demo.gif?v=20261209)
 
 <p align="center">
   <a href="https://www.npmjs.com/package/dsh-web-inspect"><img src="https://img.shields.io/npm/v/dsh-web-inspect.svg?style=flat-square" alt="npm version"></a>
@@ -22,56 +22,55 @@
 </p>
 
 `dsh-web-inspect` is a [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) web-client plugin.
-While you preview an HTML file in the right sidebar, turn on **Inspect element**: hovering outlines the element
-under the cursor with a `tag#id.class W×H` tooltip, and clicking it inserts that element's context into the
-current session input as a **single folded reference chip** — the same interaction feel as the official
-*Quote text* feature. The model still receives the full Markdown context (selector, HTML, computed styles,
-text, positioned ancestor) when you send; nothing is auto-sent.
+While previewing an HTML file in the right sidebar, turn on **Inspect element** (`Alt+Shift+C`): hovering
+highlights the element with its live padding/margin box model (`↑`/`↓` or `Alt+wheel` steps through parent/child
+nodes), and clicking opens a clean **inline comment box** anchored right on the element. Save a note (or leave it
+empty for a plain reference) and it **immediately inserts into the composer as a folded chip** (`<#1 div.topbar>`)
+while leaving a numbered pin on the page so you can annotate multiple elements in one pass. When you send, the
+model receives every comment alongside full Markdown element context (selector, HTML, computed styles, spacing,
+text, positioned ancestor); nothing is auto-sent.
 
-## Why
+## Why & Highlights
 
-You are looking at an HTML preview and you want a change made:
+You are looking at an HTML preview and want several visual tweaks at once:
 
-> "Round the corners of **this** card, lighten its background, and keep the 12px padding."
+> "Round the corners of **this** header, soften its background, and change **that** button radius to 12px."
 
-Describing it in words means hand-copying selectors and computed styles — slow, and easy to get wrong.
-If you have used the DevTools "inspect element" picker in Chrome, this is the same gesture, aimed at your
-AI session: with `dsh-web-inspect` you point at the element instead. The agent gets the exact node you meant
-(selector, HTML, non-default computed styles, `data-*` hints, size) and you keep typing only the intent.
+Describing elements in prose means hand-copying selectors and computed styles — slow, and easy to get wrong.
+`dsh-web-inspect` brings Chrome DevTools picking and Figma-style inline comment pins straight into your AI session:
 
-- **Element-level pointing** inside a rendered page — not just "this file".
-- **Composer stays readable**: one chip (`<h1#doc-title>`) instead of a wall of Markdown.
-- **Nothing is sent for you**: the chip lands in the input box; you review, add intent, press send.
-- **The preview stays sandboxed**: the page is rendered in an opaque-origin `iframe`; inspected HTML can never
-  read your DSH session, cookies, localStorage, or the app DOM.
+- **Inline element comments & multi-element review**: click any element to write a comment, leave a numbered pin on the page, and keep annotating across multiple elements without leaving inspect mode. Click any pin later to edit (updates its chip live) or delete; sent pins clear automatically.
+- **Instant folded composer chips**: every saved comment auto-inserts as one clean chip (`<#1 div.topbar>`) instead of a wall of Markdown — never auto-sent, always editable.
+- **DevTools-grade precision**: live padding/margin box model overlay, `↑`/`↓` and `Alt+wheel` parent/child DOM stepping, `Alt+Shift+C` toggle, chip hover cross-highlighting back into the preview, and scroll-position memory across file reloads.
+- **Strict opaque-origin sandbox**: the preview stays in an opaque-origin `iframe` (`sandbox="allow-scripts"`, no `allow-same-origin`); inspected HTML can never read your DSH session, cookies, localStorage, or the app DOM.
 
 ## How it works
 
 ```text
-┌─────────────── DSH Web app (your session) ───────────────┐
-│  right sidebar                                            │
-│  ┌─ document preview (this plugin's renderer) ─────────┐  │
-│  │  ┌─ iframe sandbox="allow-scripts"  (opaque) ────┐  │  │
-│  │  │  your HTML + injected inspect runtime          │  │  │
-│  │  │  hover outline · tooltip · click capture       │  │  │
-│  │  └─────────────────┬──────────────────────────────┘  │  │
-│  │        postMessage │ ready / select / exit           │  │
-│  └────────────────────┼─────────────────────────────────┘  │
-│   parent: describe → Markdown → reference chip             │
-│   composer:  [<h1#doc-title>]  ← you add intent, then send │
-└────────────────────────────────────────────────────────────┘
+┌─────────────── DSH Web app (your session) ───────────────────┐
+│  right sidebar                                                │
+│  ┌─ document preview (this plugin's renderer) ─────────────┐  │
+│  │  ┌─ iframe sandbox="allow-scripts"  (opaque) ────────┐  │  │
+│  │  │  your HTML + injected inspect runtime              │  │  │
+│  │  │  box model · ↑/↓ nav · inline comment box & pins   │  │  │
+│  │  └────────────────────┬──────────────────────────────┘  │  │
+│  │           postMessage │ ready / pinSave / flash / exit  │  │
+│  └───────────────────────┼─────────────────────────────────┘  │
+│   parent: comment + describe → Markdown → folded chip         │
+│   composer: [<#1 div.topbar>] [<#2 button#shape-round>]       │
+└───────────────────────────────────────────────────────────────┘
 ```
 
 1. **Renderer override.** The plugin registers an HTML renderer with `priority: "extension"`, which wins over
    the builtin `.html` / `.htm` previewer. A fresh preview tab renders through it; the tab keeps the
-   *Inspect element* toggle in its header.
+   *Inspect element* toggle (with active pin count badge) in its header.
 2. **Opaque-origin preview.** The document is mounted in an iframe whose sandbox is exactly
    `allow-scripts` — no `allow-same-origin`. The inspector runtime is injected into the srcdoc document
    (it handles documents with or without `<head>`, `<base>` tags, and doctype-only pages).
-3. **postMessage only.** The runtime paints the overlay inside the iframe and reports the selected element
-   as JSON over `postMessage`. The parent never touches `contentDocument` (it is `null`; both directions
-   throw `SecurityError`). The parent turns the payload into Markdown, inserts a reference chip, and never
-   submits.
+3. **postMessage only.** The runtime paints the box-model overlay, comment card, and numbered pins inside the
+   iframe and reports saved comments + element metadata as JSON over `postMessage`. The parent never touches
+   `contentDocument` (it is `null`; both directions throw `SecurityError`). The parent turns each payload into
+   Markdown, auto-inserts a folded reference chip, and never submits.
 
 ## Install
 
@@ -110,10 +109,10 @@ dsh plugin --profile web list   # or: ls ~/.dsh/profiles/web/node_modules | grep
 6. Add any overall intent and send. The bubble stays folded, the model receives every comment with full element context, and sent pins automatically clear from the preview.
 
 <p align="center">
-<img src="assets/howto.png?v=20261123" alt="Annotated walkthrough: 1 Inspect element in the preview header, 2 a hovered div.topbar outlined with a div.topbar 618x48 tooltip, 3 the folded div.topbar chip sitting in the composer" width="1100">
+<img src="assets/howto.png?v=20261209" alt="Annotated walkthrough: 1 Inspect element toggle with active comment count badge, 2 inline comment box on #shape-round alongside pinned #1 comment on div.topbar, 3 auto-inserted folded <#1 div.topbar> chip in the composer" width="1100">
 </p>
 
-<p align="center"><sub>① Turn on <b>Inspect element</b> in the preview header · ② hover to locate: the element is outlined and the tooltip reads <code>tag#id.class W×H</code> (the box is measured live, so it changes with the viewport width) · ③ click once and a single folded chip lands in the composer. The model still receives the full context.</sub></p>
+<p align="center"><sub>① Turn on <b>Inspect element</b> (<code>Alt+Shift+C</code>; badge tracks active pins) · ② click elements to pin inline comments (<code>#1</code> pinned on <code>div.topbar</code>, <code>#2</code> comment box open on <code>button#shape-round</code>) · ③ each comment auto-inserts as a folded <code>&lt;#1 div.topbar&gt;</code> chip in the composer — hover to cross-highlight, send with full element context.</sub></p>
 
 ## When to use this
 
