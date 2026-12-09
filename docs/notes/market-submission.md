@@ -56,12 +56,13 @@ Screenshot: https://raw.githubusercontent.com/metaimagine/dsh-web-inspect/main/a
 
 ## 3. 提交前 checklist
 
-- [x] npm 0.1.0 已发布（`npm view dsh-web-inspect` 可读）
+- [x] npm 0.2.1 已发布（`npm view dsh-web-inspect` 与 `npmmirror` 均已同步到 `0.2.1`）
 - [x] `dsh-plugin` topic 已加；仓库含 `cordis.patch.yml` 与 `dsh.bundle`
 - [x] 描述与代码一致、无夸大（31 项 E2E 可复现）
-- [ ] 仓库创建满 24 h（`created_at = 2026-11-22T10:50:13Z` → **2026-11-23 18:50 +08** 之后）
-- [ ] 分类选 `ui`（UI 增强）——插件市场/发现页「按分类」也能命中
-- [ ] PR 只加这一个 yml 文件（不改 README/脚本生成物）
+- [x] 仓库创建满 24 h（`created_at = 2026-11-22T10:50:13Z`）
+- [x] 分类选 `ui`（UI 增强）——插件市场/发现页「按分类」也能命中
+- [x] PR 只加这一个 yml 文件（不含注释、不改 README/脚本生成物）
+- [x] 已提交 PR：https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21262（2026-12-05）
 
 ## 4. 提 PR 后如何验证被搜到
 

@@ -1,15 +1,15 @@
 {
   "name": "dsh-web-inspect",
   "kind": "dsh-plugin",
-  "version": "0.1.0",
-  "description": "Element inspector for the DSH (DeepSeek Harness) right-sidebar HTML preview: pick an element and insert its CSS selector, HTML snippet, box and computed styles into the session as a folded reference chip.",
+  "version": "0.3.0",
+  "description": "Element inspector and inline comment pins for the DSH (DeepSeek Harness) right-sidebar HTML preview: pick elements, leave inline comments, and auto-insert CSS selector, comment, HTML snippet, box and computed styles into the session as folded reference chips.",
   "license": "MIT",
   "homepage": "https://github.com/metaimagine/dsh-web-inspect",
   "npm": "dsh-web-inspect",
   "capabilities": [
     {
       "id": "element-select",
-      "summary": "Enter element-pick mode over the DSH right-sidebar HTML document preview; hover highlights the element and a click inserts its context into the current session input as a folded reference chip. The message is never sent automatically.",
+      "summary": "Enter element-pick mode over the DSH right-sidebar HTML document preview; hover highlights the element (with box model and parent/child keyboard navigation) and clicking opens an inline comment box that immediately inserts the comment and element context into the current session input as a folded reference chip. The message is never sent automatically.",
       "inputs": ["html-preview-tab"],
       "outputs": ["css-selector", "element-context-markdown"],
       "trigger_phrases": [

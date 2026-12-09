@@ -22,15 +22,15 @@ CSS selector, HTML snippet, text, size, key computed styles, positioned ancestor
 ## How to use
 
 1. Open an `.html` file in the right-sidebar document preview tab.
-2. Click 「检查元素」 (Inspect element) in the document tab header.
-3. Hover highlights and shows tag/size; click selects the element.
-4. The context lands in the composer as a folded chip (`<tag>` / `<tag.class>`);
-   `Esc` exits inspect mode, `Backspace` removes a chip.
+2. Click 「检查元素」 (Inspect element) in the document tab header (or press `Alt+Shift+C`).
+3. Hover highlights (with box model and tag/size); use `↑`/`↓` or `Alt+wheel` to step to parent/child; click pins a numbered sticky note onto the element where you can type a comment (`Enter` pins and keeps annotating, `⌘/Ctrl+Enter` pins & inserts immediately).
+4. Click "Insert into input" in the floating pill to insert all pinned notes as folded chips (`<#1 tag>` `<#2 tag.class>`); `Esc` exits inspect mode, `Backspace` removes a chip, hovering a chip highlights the element and pin in the preview.
 5. Add one sentence of intent, then send.
 
 ## What you receive
 
-A Markdown quote block (folded behind a reference chip): `> Selected element: <css path> (W×H)`,
+A Markdown quote block (folded behind a reference chip): `> Element #N: <css path> (W×H)`,
+optional `- Comment:` with the user's sticky-note feedback,
 a fenced HTML snippet, text ≤80 chars, only non-default computed styles
 (display, position, color, background-color, font-size, …), `data-*`/aria/inline-style
 hints, the nearest positioned ancestor, and a `- Source:` line with the previewed

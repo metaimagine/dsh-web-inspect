@@ -94,12 +94,13 @@ dsh plugin --profile web list   # 或：ls ~/.dsh/profiles/web/node_modules | gr
 ## 快速上手
 
 1. 在右侧栏打开一个 HTML 文件（工作区文件树 → 点文件）。
-2. 点预览 tab 头部的「检查元素」。
-3. 在页面上悬停：元素被描边，并显示 `tag#id.class 618×48` 提示
-   （尺寸是元素当前实际渲染的盒子，随视口宽度变化）。
-4. 单击：输入框出现类似 `<div.topbar>` 的 chip（未发送）。
-5. 点 chip 可查看完整上下文；按 `Esc` 退出检查模式。
-6. 用自然语言补一句意图，然后发送。气泡里仍是一个折叠 chip，模型收到完整上下文。
+2. 点预览 tab 头部的「检查元素」（或按 `Alt+Shift+C`）。
+3. 在页面上悬停：元素被描边并显示 padding/margin 盒模型，tooltip 显示 `div.topbar 618×48`。可用 `↑` / `↓` 或 `Alt+滚轮` 在父子元素间切换。
+4. **单击元素弹出批注框**，写下修改意见（留空也可直接引用）后按 `Enter` 或点「添加批注」：
+   - 批注会**立即自动作为折叠 chip 插入输入框**（如 `<#1 div.topbar>`，不自动发送），同时在页面元素旁留下带编号的批注气泡；
+   - 检查模式保持开启，可以直接继续点下一处元素连写多条批注；点页面上的已有图钉可随时修改（同步更新对应 chip）或删除。
+5. 悬停 chip 可反向高亮预览里的对应元素与图钉；点 chip 可查看批注与完整上下文并一键复制；按 `Esc` 退出检查模式。
+6. 补充整体意图后发送。气泡里仍是折叠 chip，模型收到每条批注与完整元素上下文，页面上已发送的批注图钉会自动清空。
 
 <p align="center">
 <img src="assets/howto.png?v=20261123" alt="带批注的操作示意：① 预览头部「检查元素」开关、② 悬停元素时的描边与 div.topbar 618×48 提示、③ 输入框里那个折叠的 div.topbar 引用块" width="1100">
@@ -160,7 +161,9 @@ agent 可直接抓取这些文件，不必解析本页：
 `button#shape-round 44×30`；单击，输入框出现一个 chip；点开 chip 就能看到模型将收到的内容：
 
 ````text
-> Selected element: #shape-round (button#shape-round, 44×30)
+> Element #1: #shape-round (button#shape-round, 44×30)
+
+- Comment: 圆角加大到 12px，背景稍微调亮一点
 
 ```html
 <button id="shape-round" aria-pressed="false">圆角</button>
@@ -171,8 +174,6 @@ agent 可直接抓取这些文件，不必解析本页：
 - Clues: `aria-pressed="false"`
 - Positioned ancestor: `body > header:nth-of-type(1)` (position: relative)
 - Source: /Users/you/Projects/design/apple-square.html
-
-(Add what you want changed about this element here)
 ````
 
 上面这段就是**插入到输入框里的原文**（未发送前可以随意改）。它固定是英文：读这段的是模型，不是你；
@@ -187,7 +188,7 @@ agent 可直接抓取这些文件，不必解析本页：
 ### 3. 发一次，对话仍然清爽
 
 点击 → 放入 chip → 发送。会话里只有一个折叠 chip，而不是一整段 Markdown；会话标题也保持人读
-（`> Selected element: #shape-round (…`）。同时模型仍收到完整的选择器、HTML、尺寸、样式与来源路径。
+（`> Element: #shape-round (…`）。同时模型仍收到完整的选择器、HTML、尺寸、样式与来源路径。
 
 ## 与相关功能的边界
 

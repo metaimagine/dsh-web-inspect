@@ -96,8 +96,8 @@ const DEFAULT_CHROME_CANDIDATES = [
 ];
 const RENDERER_TOGGLE = 'button.__dsh_web_inspect_toggle';
 const INSPECT_FRAME = 'iframe[data-dsh-web-inspect-frame]';
-const INSERTED_ZH = '已插入当前会话输入框（未发送）';
-const CHIP_INSERTED_ZH = '已插入引用块';
+const INSERTED_ZH = '已插入输入框（未发送）';
+const CHIP_INSERTED_ZH = '已添加「';
 
 const DEFAULTS = {
   gui: process.env.DSH_GUI ?? 'http://127.0.0.1:3080',
@@ -163,9 +163,11 @@ const opts = parseArgs(process.argv.slice(2));
 // Fixture-agnostic expectations: the E2E still exercises the same behaviour,
 // but the concrete element label/selector can be supplied for other fixtures
 // (e.g. fixtures/apple-square.html --target '#shape-round').
-const TARGET_LABEL = opts.expectLabel ?? '<h1#doc-title>';
-const TARGET_TAG = TARGET_LABEL.replace(/^</u, '').split(/[.#]/u)[0];
-const TARGET_HEADING = '> Selected element: ' + opts.target;
+const TARGET_LABEL = opts.expectLabel ?? '<#1 h1#doc-title>';
+const TARGET_TAG = TARGET_LABEL.replace(/^<(?:#\d+\s+)?/u, '').split(/[.#]/u)[0];
+const TARGET_HEADING = '> Element #1: ' + opts.target;
+const FIRST_COMMENT = '字号调大一点，底部留白加 12px';
+const SECOND_COMMENT = '背景调浅一点，加个微阴影';
 const startedAt = new Date();
 const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 const log = (...args) => console.log(...args);
@@ -634,9 +636,9 @@ async function previewPoint(selector) {
   };
 }
 
-async function mouseClickAt(x, y) {
-  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 }, sessionId);
-  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 }, sessionId);
+async function mouseClickAt(x, y, modifiers = 0) {
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1, modifiers }, sessionId);
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1, modifiers }, sessionId);
 }
 
 async function closeInspectPopover() {
@@ -1160,7 +1162,7 @@ async function main() {
           sandbox: frame.getAttribute('sandbox'),
           src: String(frame.getAttribute('src') ?? '').slice(0, 60),
         })),
-        bar: panel?.querySelector('.__dsh_web_inspect_bar')?.innerText ?? null,
+        bar: panel?.querySelector('.__dsh_web_inspect_pill')?.innerText ?? null,
         toggle: panel?.querySelector(${JSON.stringify(RENDERER_TOGGLE)})?.innerText ?? null,
       };
     })()`);
@@ -1449,8 +1451,8 @@ async function main() {
   await waitUntil(async () => (await evaluate(`(window.__e2e_pm_out ?? []).some((event) => event.type === 'ready')`)), { timeout: 8_000, label: 'iframe -> parent "ready" postMessage' }).catch(() => {});
   const pmOut = await evaluate(`(window.__e2e_pm_out ?? []).map((event) => ({ origin: event.origin, type: event.type, payloadBytes: event.payload === null ? 0 : JSON.stringify(event.payload).length }))`);
   const pmIn = await evalInPreview(`(window.__e2e_pm_in ?? []).map((event) => event.type)`);
-  await waitUntil(async () => (await evaluate(`document.querySelector('.__dsh_web_inspect_bar') !== null`)), { label: 'inspect status bar' });
-  const barText = await evaluate(`document.querySelector('.__dsh_web_inspect_bar')?.innerText?.replace(/\\s+/g, ' ').trim() ?? ''`);
+  await waitUntil(async () => (await evaluate(`document.querySelector('.__dsh_web_inspect_pill') !== null`)), { label: 'inspect status pill' });
+  const barText = await evaluate(`document.querySelector('.__dsh_web_inspect_pill')?.innerText?.replace(/\\s+/g, ' ').trim() ?? ''`);
   facts.inspectBar = barText;
   facts.toggle = {
     label: toggleLabel,
@@ -1487,12 +1489,44 @@ async function main() {
   await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: geometry.x, y: geometry.y, button: 'left', buttons: 1, clickCount: 1 }, sessionId);
   await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: geometry.x, y: geometry.y, button: 'left', buttons: 0, clickCount: 1 }, sessionId);
 
-  // The selection context now travels iframe -> parent over postMessage: the
-  // select payload itself is the model-context proof at this stage.
+  // Click element -> sticky-note editor opens inside the opaque iframe.
+  const noteEditorOpened = await waitUntil(async () => {
+    const res = await evalInPreview(`(() => {
+      const card = document.querySelector('[data-dsh-web-inspect-note-editor]');
+      if (card === null) return null;
+      const input = card.querySelector('.__dsh_web_inspect_note_input');
+      return {
+        id: card.getAttribute('data-dsh-web-inspect-note-editor'),
+        sig: card.querySelector('.__dsh_web_inspect_note_sig')?.textContent?.trim() ?? '',
+        hasInput: input !== null,
+      };
+    })()`);
+    return res.value;
+  }, { timeout: 8_000, label: 'sticky-note editor inside the opaque iframe' });
+  facts.noteEditor1 = noteEditorOpened;
+  // Type a real comment in the comment box, screenshot the clean 2-button card, then click "添加批注".
+  await evalInPreview(`(() => {
+    const input = document.querySelector('.__dsh_web_inspect_note_input');
+    if (input === null) return false;
+    input.focus();
+    input.value = ${JSON.stringify(FIRST_COMMENT)};
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(120);
+  await screenshotFile(join(SECOND_SHOTS, '05-note-editor.png'));
+  await evalInPreview(`(() => {
+    const btn = document.querySelector('.__dsh_web_inspect_note_btn[data-kind="save"]');
+    if (btn === null) throw new Error('Add Comment button missing');
+    btn.click();
+    return true;
+  })()`);
+
+  // The selection + comment payload travels iframe -> parent over postMessage.
   const selectMessage = await waitUntil(async () => {
-    const events = await evaluate(`(window.__e2e_pm_out ?? []).filter((event) => event.type === 'select')`);
+    const events = await evaluate(`(window.__e2e_pm_out ?? []).filter((event) => event.type === 'pinSave')`);
     return events.length > 0 ? events.at(-1) : null;
-  }, { timeout: 8_000, label: 'iframe -> parent "select" postMessage' });
+  }, { timeout: 8_000, label: 'iframe -> parent "pinSave" postMessage' });
   const selectPayload = selectMessage.payload ?? {};
   const selectKeys = Object.keys(selectPayload);
   facts.selectMessage = {
@@ -1504,6 +1538,8 @@ async function main() {
     tag: selectPayload.tag ?? null,
     id: selectPayload.id ?? null,
     classes: selectPayload.classes ?? null,
+    comment: selectPayload.comment ?? null,
+    pinIndex: selectPayload.pinIndex ?? null,
     text: selectPayload.text ?? null,
     rect: selectPayload.rect ?? selectPayload.box ?? null,
     styles: selectPayload.styles ?? null,
@@ -1515,14 +1551,15 @@ async function main() {
   };
   const selectChecks = [
     ['postMessage origin is opaque ("null")', selectMessage.origin === 'null'],
-    ['select payload carries the selector', String(selectPayload.selector ?? '').includes(opts.target)],
-    ['select payload carries tag + rect size', selectPayload.tag === TARGET_TAG && Number(selectPayload.rect?.w ?? selectPayload.rect?.width ?? selectPayload.box?.w) > 0],
-    ['select payload carries computed styles', selectPayload.styles !== null && selectPayload.styles !== undefined],
-    ['select payload carries the html snippet', String(selectPayload.html ?? '').includes('<' + TARGET_TAG)],
+    ['pinSave payload carries the selector', String(selectPayload.selector ?? '').includes(opts.target)],
+    ['pinSave payload carries the user comment', selectPayload.comment === FIRST_COMMENT],
+    ['pinSave payload carries tag + rect size', selectPayload.tag === TARGET_TAG && Number(selectPayload.rect?.w ?? selectPayload.rect?.width ?? selectPayload.box?.w) > 0],
+    ['pinSave payload carries computed styles', selectPayload.styles !== null && selectPayload.styles !== undefined],
+    ['pinSave payload carries the html snippet', String(selectPayload.html ?? '').includes('<' + TARGET_TAG)],
   ];
   const selectFailed = selectChecks.filter(([, ok]) => !ok).map(([label]) => label);
   if (selectFailed.length > 0) {
-    throw new StepFailure(`iframe -> parent select payload is incomplete: ${selectFailed.join(', ')}\n  facts.selectMessage: ${JSON.stringify(facts.selectMessage).slice(0, 1600)}`);
+    throw new StepFailure(`iframe -> parent pinSave payload is incomplete: ${selectFailed.join(', ')}\n  facts.selectMessage: ${JSON.stringify(facts.selectMessage).slice(0, 1600)}`);
   }
 
   // ---- 10. chip insertion: one atomic reference chip, composer text clean ----
@@ -1542,12 +1579,14 @@ async function main() {
   };
   const chip1Checks = [
     ['exactly one chip is rendered', chipState1.chipCount === 1],
-    ['chip title is the element label', chip1.title === TARGET_LABEL],
+    ['chip title is the numbered element label', chip1.title === TARGET_LABEL],
     ['chip label length <= 24', (chip1.title ?? '').length <= 24],
-    ['composer visible text carries no Markdown', !/```|Selected element|选中元素/u.test(chipState1.editorText ?? '')],
+    ['composer visible text carries no Markdown', !/```|Element #|Element:|Selected element|选中元素/u.test(chipState1.editorText ?? '')],
     ['persisted draft has exactly one inspect reference', refs1.length === 1 && /inspect/u.test(String(refs1[0].source ?? ''))],
     ['reference ref base64url-decodes to the full context', decoded1 !== null && String(decoded1.m).includes(TARGET_HEADING)],
-    ['context Markdown starts with the English quote line', String(decoded1?.m ?? '').startsWith('> Selected element: ')],
+    ['context Markdown starts with the numbered English quote line', String(decoded1?.m ?? '').startsWith('> Element #1: ')],
+    ['context Markdown includes the sticky-note comment', String(decoded1?.m ?? '').includes('- Comment: ' + FIRST_COMMENT)],
+    ['context Markdown omits the plain-text footer hint in chip mode', !String(decoded1?.m ?? '').includes('Add what you want changed')],
     ['context Markdown carries the document source path', String(decoded1?.m ?? '').includes('- Source: ' + fixtureAbs)],
     ['context Markdown is free of the legacy Chinese labels', !/选中元素|元素无内容|- 样式：|- 线索：|- 定位祖先：/u.test(String(decoded1?.m ?? ''))],
   ];
@@ -1555,17 +1594,36 @@ async function main() {
   if (chip1Failed.length > 0) {
     throw new StepFailure(`chip insertion is missing expected properties: ${chip1Failed.join(', ')}\n  state: ${JSON.stringify({ chip1: facts.chip1.chip, editorText: chipState1.editorText, refs: facts.chip1.references }).slice(0, 1200)}`);
   }
-  record('click-select-insert', 'PASS', `1 chip "${chip1.title}" (${chip1.title.length} chars); composer text free of Markdown; ref ${String(refs1[0].ref).length} chars`);
+  record('click-select-insert', 'PASS', `1 chip "${chip1.title}" (${chip1.title.length} chars) + comment; composer text free of Markdown; ref ${String(refs1[0].ref).length} chars`);
 
-  const barAfter = await evaluate(`document.querySelector('.__dsh_web_inspect_bar')?.innerText?.replace(/\\s+/g, ' ').trim() ?? ''`);
-  if (!barAfter.includes(CHIP_INSERTED_ZH)) throw new StepFailure(`status bar did not confirm the chip insertion; got "${barAfter}"`);
-  record('status-confirmed', 'PASS', `"${barAfter.slice(0, 90)}"`);
+  // Adding a comment auto-inserts into the composer, sticks pin #1 on the page, and stays in inspect mode for more comments.
+  const afterSinglePick = await waitUntil(async () => {
+    const st = await evaluate(`({
+      toggleOn: document.querySelector(${JSON.stringify(RENDERER_TOGGLE)})?.getAttribute('data-on'),
+      pillText: document.querySelector('.__dsh_web_inspect_pill')?.innerText?.replace(/\\s+/g, ' ').trim() ?? '',
+    })`);
+    return st.pillText.includes(CHIP_INSERTED_ZH) ? st : null;
+  }, { timeout: 5_000, label: 'status pill confirms instant comment insert' });
+  const pin1InFrame = await evalInPreview(`(() => {
+    const p = document.querySelector('[data-dsh-web-inspect-pin="1"]');
+    if (p === null) return null;
+    return {
+      inserted: p.getAttribute('data-inserted'),
+      note: p.querySelector('.__dsh_web_inspect_pin_note')?.textContent?.trim() ?? '',
+    };
+  })()`);
+  facts.afterSinglePick = { ...afterSinglePick, pin1: pin1InFrame.value };
+  if (pin1InFrame.value === null || pin1InFrame.value.inserted !== 'true' || pin1InFrame.value.note !== FIRST_COMMENT) {
+    throw new StepFailure(`pin #1 did not stick on the preview page as expected: ${JSON.stringify(pin1InFrame.value)}`);
+  }
+  if (afterSinglePick.toggleOn !== 'true') throw new StepFailure('adding a comment exited inspect mode instead of letting user keep commenting');
+  record('status-confirmed', 'PASS', `pin #1 stuck ("${pin1InFrame.value.note}") & auto-inserted; pill: "${afterSinglePick.pillText.slice(0, 90)}"`);
 
   // ---- 11. never auto-sends: the chip must stay a draft ---------------------
   await sleep(1_200);
   const transcriptAfter = await evaluate(TRANSCRIPT_EXPR);
   facts.noAutoSend = { transcriptLenBefore: conversationBeforeLen, transcriptLenAfter: transcriptAfter.transcriptLen, composerPresent: transcriptBefore.hasComposer };
-  if (/选中元素|Selected element/u.test(transcriptAfter.transcriptText) || transcriptAfter.transcriptText.includes(chip1.title ?? '<h1#doc-title>')) {
+  if (/选中元素|Selected element|> Element:/u.test(transcriptAfter.transcriptText) || transcriptAfter.transcriptText.includes(chip1.title ?? '<h1#doc-title>')) {
     throw new StepFailure('the chip label / selection Markdown appears in the conversation transcript — the draft was sent automatically (must stay a draft)');
   }
   const stillDraft = await evaluate(CHIP_STATE_EXPR);
@@ -1584,6 +1642,9 @@ async function main() {
     return {
       attr: root.getAttribute('data-dsh-web-inspect-popover'),
       head: (root.querySelector('.__dsh_web_inspect_pop_head')?.innerText ?? '').replace(/\\s+/g, ' ').trim(),
+      hint: (root.querySelector('.__dsh_web_inspect_pop_hint')?.innerText ?? '').replace(/\\s+/g, ' ').trim(),
+      note: (root.querySelector('.__dsh_web_inspect_pop_note')?.innerText ?? '').replace(/\\s+/g, ' ').trim(),
+      buttons: Array.from(root.querySelectorAll('.__dsh_web_inspect_pop_btn')).map((b) => (b.innerText || '').trim()),
       bodyText: (root.querySelector('.__dsh_web_inspect_pop_body')?.innerText ?? '').slice(0, 4000),
       closeBtn: root.querySelector('.__dsh_web_inspect_pop_close')?.innerText?.trim() ?? null,
       computed: (() => {
@@ -1601,7 +1662,7 @@ async function main() {
             borderL2: cssVar('--dsw-alias-border-l2'),
           },
           side: {
-            bar: pick(document.querySelector('.__dsh_web_inspect_bar')),
+            bar: pick(document.querySelector('.__dsh_web_inspect_pill')),
             toggle: pick(document.querySelector(${JSON.stringify(RENDERER_TOGGLE)})),
             chip: pick(document.querySelector('[data-composer-input] [title^="<"]')),
             chipLabel: pick(document.querySelector('[data-composer-input] [title^="<"] span')),
@@ -1640,7 +1701,9 @@ async function main() {
   facts.popover = popover;
   const popoverChecks = [
     ['popover carries data-dsh-web-inspect-popover', popover.attr !== null],
-    ['popover header explains what the model receives', popover.head.includes('发送后模型会收到以下完整内容')],
+    ['popover hint explains what the model receives', popover.hint.includes('发送后模型会收到以下完整内容')],
+    ['popover displays the sticky-note comment banner', popover.note.includes(FIRST_COMMENT)],
+    ['popover offers copy selector and copy all actions', popover.buttons.includes('复制选择器') && popover.buttons.includes('复制全部')],
     ['popover body has the selector line', popover.bodyText.includes(TARGET_HEADING)],
     ['popover body has the ```html fence', popover.bodyText.includes('```html')],
     ['popover body has the styles line', popover.bodyText.includes('- Styles: ')],
@@ -1660,11 +1723,6 @@ async function main() {
   record('chip-popover', 'PASS', `popover "${popover.attr}": head + selector + fence + styles, closed via 关闭`);
 
   // ---- 13. Escape leaves inspect mode ------------------------------------
-  // Current plugin build installs a parent-realm window
-  // keydown handler for Escape as well as the in-frame runtime handler. The
-  // primary path is therefore a REAL page-target key event (trusted input);
-  // the iframe-target dispatch and an in-frame synthetic keydown remain as
-  // documented fallbacks (see sandbox-verify.md quirks).
   const escapeEffectsGone = async (timeout) => waitUntil(async () => {
     const toggleOff = await evaluate(`document.querySelector(${JSON.stringify(RENDERER_TOGGLE)})?.getAttribute('data-on') !== 'true'`);
     if (!toggleOff) return null;
@@ -1699,11 +1757,11 @@ async function main() {
         window.focus?.();
         return true;
       })()`);
-      const before = await evaluate(`({ on: document.querySelector(${JSON.stringify(RENDERER_TOGGLE)})?.getAttribute('data-on'), bars: document.querySelectorAll('.__dsh_web_inspect_bar').length })`);
+      const before = await evaluate(`({ on: document.querySelector(${JSON.stringify(RENDERER_TOGGLE)})?.getAttribute('data-on'), pills: document.querySelectorAll('.__dsh_web_inspect_pill').length })`);
       await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 }, sessionId);
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 }, sessionId);
       await sleep(150);
-      const after = await evaluate(`({ on: document.querySelector(${JSON.stringify(RENDERER_TOGGLE)})?.getAttribute('data-on'), bars: document.querySelectorAll('.__dsh_web_inspect_bar').length, seen: (window.__e2e_esc_seen ?? []).slice(0, 5) })`);
+      const after = await evaluate(`({ on: document.querySelector(${JSON.stringify(RENDERER_TOGGLE)})?.getAttribute('data-on'), pills: document.querySelectorAll('.__dsh_web_inspect_pill').length, seen: (window.__e2e_esc_seen ?? []).slice(0, 5) })`);
       facts.escapePageDispatch = { before, after, path: 'page-target-rawKeyDown' };
       escapePath.push('page-target-rawKeyDown');
       if (after.on !== 'true') escapePath.push('page-realm-handled');
@@ -1764,20 +1822,40 @@ async function main() {
   record('hover-second-element', 'PASS', `${secondHover.width}×${secondHover.height} px outline on ${opts.secondTarget}, tooltip "${secondHover.tooltip ?? ''}"`);
   await screenshot('07-second-hover');
 
+  // Click second element -> type comment -> click "添加批注" -> auto-inserts 2nd chip immediately (zero extra clicks).
   await mouseClickAt(secondGeometry.x, secondGeometry.y);
+  await waitUntil(async () => {
+    const res = await evalInPreview(`document.querySelector('[data-dsh-web-inspect-note-editor]') !== null`);
+    return res.value === true;
+  }, { timeout: 8_000, label: 'second comment box' });
+  await evalInPreview(`(() => {
+    const input = document.querySelector('.__dsh_web_inspect_note_input');
+    if (input === null) return false;
+    input.focus();
+    input.value = ${JSON.stringify(SECOND_COMMENT)};
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const saveBtn = document.querySelector('.__dsh_web_inspect_note_btn[data-kind="save"]');
+    if (saveBtn === null) throw new Error('Add Comment button missing');
+    saveBtn.click();
+    return true;
+  })()`);
   const chipState2 = await waitUntil(async () => {
     const state = await evaluate(CHIP_STATE_EXPR);
     return state.chipCount >= 2 ? state : null;
-  }, { timeout: 10_000, label: 'second reference chip appended to the composer' });
+  }, { timeout: 10_000, label: 'second reference chip auto-inserted into the composer' });
+  const pinKeptOn = await evaluate(`document.querySelector(${JSON.stringify(RENDERER_TOGGLE)})?.getAttribute('data-on') === 'true'`);
+  if (!pinKeptOn) throw new StepFailure('adding a second comment exited inspect mode instead of letting user keep commenting');
   const titles2 = chipState2.chips.map((chip) => chip.title ?? '');
   const refs2 = chipState2.draft?.draft?.references ?? [];
-  facts.chip2 = { chipCount: chipState2.chipCount, titles: titles2, editorText: chipState2.editorText, references: refs2.map((r) => r.label) };
+  const decoded2 = refs2.length >= 2 ? decodeChipRef(refs2[1].ref) : null;
+  facts.chip2 = { chipCount: chipState2.chipCount, titles: titles2, editorText: chipState2.editorText, references: refs2.map((r) => r.label), secondCommentPresent: String(decoded2?.m ?? '').includes('- Comment: ' + SECOND_COMMENT) };
   const chip2Checks = [
     ['exactly two chips are rendered', chipState2.chipCount === 2],
     ['the two chips are distinct', titles2[0] !== titles2[1]],
     ['first chip preserved', titles2[0] === chip1.title],
+    ['second chip carries its sticky-note comment', String(decoded2?.m ?? '').includes('- Comment: ' + SECOND_COMMENT)],
     ['both labels stay <= 24 chars', titles2.every((title) => title.length <= 24)],
-    ['composer text still carries no Markdown', !/```|Selected element|选中元素/u.test(chipState2.editorText ?? '')],
+    ['composer text still carries no Markdown', !/```|Element #|Element:|Selected element|选中元素/u.test(chipState2.editorText ?? '')],
     ['persisted draft has two inspect references (append, not overwrite)', refs2.length === 2],
   ];
   const chip2Failed = chip2Checks.filter(([, ok]) => !ok).map(([label]) => label);
@@ -1859,7 +1937,8 @@ async function main() {
     ['outgoing text content carries the selection heading', outgoing.outgoingText.includes(TARGET_HEADING)],
     ['outgoing text content carries the ```html fence', outgoing.outgoingText.includes('```html')],
     ['outgoing text content carries the styles line', outgoing.outgoingText.includes('- Styles: ')],
-    ['outgoing text starts with the English quote line', outgoing.outgoingText.trimStart().startsWith('> Selected element: ')],
+    ['outgoing text starts with the numbered English quote line', outgoing.outgoingText.trimStart().startsWith('> Element #1: ')],
+    ['outgoing text carries the sticky-note comment', outgoing.outgoingText.includes('- Comment: ' + FIRST_COMMENT)],
     ['outgoing text carries the document source path', outgoing.outgoingText.includes('- Source: ' + fixtureAbs)],
   ];
   const outgoingFailed = outgoingChecks.filter(([, ok]) => !ok).map(([label]) => label);
@@ -1872,7 +1951,7 @@ async function main() {
   // actually landed in the transcript and no page-level error was raised.
   await sleep(800);
   const transcriptFinal = await evaluate(TRANSCRIPT_EXPR);
-  if (/选中元素|Selected element/u.test(transcriptFinal.transcriptText)) throw new StepFailure('a user message with the selection content appeared in the transcript after the (aborted) send');
+  if (/选中元素|Selected element|> Element:/u.test(transcriptFinal.transcriptText)) throw new StepFailure('a user message with the selection content appeared in the transcript after the (aborted) send');
   facts.console = {
     errors: consoleErrors.filter((entry) => entry.type === 'error' || entry.source === 'exception').map((entry) => entry.text),
     dshInspect: consoleErrors.filter((entry) => /\[dsh-(?:web-|element-)?inspect\]/u.test(entry.text)).map((entry) => entry.text),
@@ -1999,7 +2078,7 @@ async function main() {
     const fence = String.fromCharCode(96, 96, 96) + 'html';
     // Legacy dsh-inspect:* sentinels must ALSO stay out of the folded bubble:
     // old persisted messages are folded by the same rule and we keep the compat.
-    const forbidden = [fence, '- Styles: ', '> Selected element', '<!--dsh-web-inspect:v1-->', '<!--/dsh-web-inspect-->', '<!--dsh-inspect:v1-->', '<!--/dsh-inspect-->'];
+    const forbidden = [fence, '- Styles: ', '> Element:', '> Selected element', '<!--dsh-web-inspect:v1-->', '<!--/dsh-web-inspect-->', '<!--dsh-inspect:v1-->', '<!--/dsh-inspect-->'];
     const containerText = textOf(container);
     return {
       chipCount: chips.length,
@@ -2041,7 +2120,7 @@ async function main() {
   })()`);
   await sleep(300);
   log(`hero shot prep: inspector ${heroToggle}`);
-  await takeAssetShot('hero-sent-bubble.png', { hideSelectors: ['.__dsh_web_inspect_bar'] });
+  await takeAssetShot('hero-sent-bubble.png', { hideSelectors: ['.__dsh_web_inspect_pill'] });
   await takeAssetShot('bubble-fold.png', { selector: '[data-conversation-scroll]', pad: 12, cropHeight: 240 });
 
   // ---- 19. bubble chip opens the full-context popover ------------------
@@ -2057,14 +2136,18 @@ async function main() {
     const body = root.querySelector('.__dsh_web_inspect_pop_body');
     return {
       attr: root.getAttribute('data-dsh-web-inspect-popover'),
+      hint: (root.querySelector('.__dsh_web_inspect_pop_hint')?.innerText ?? '').replace(/\\s+/g, ' ').trim(),
+      note: (root.querySelector('.__dsh_web_inspect_pop_note')?.innerText ?? '').replace(/\\s+/g, ' ').trim(),
       text: body === null ? '' : (body.textContent || ''),
       close: root.querySelector('.__dsh_web_inspect_pop_close')?.innerText?.trim() ?? null,
     };
   })()`)), { timeout: 8_000, label: 'bubble chip popover' });
   const bubbleFence = String.fromCharCode(96, 96, 96) + 'html';
-  facts.bubblePopover = { attr: bubblePopover.attr, close: bubblePopover.close, textLength: bubblePopover.text.length, text: bubblePopover.text.slice(0, 4000) };
+  facts.bubblePopover = { attr: bubblePopover.attr, hint: bubblePopover.hint, note: bubblePopover.note, close: bubblePopover.close, textLength: bubblePopover.text.length, text: bubblePopover.text.slice(0, 4000) };
   const popoverChecks2 = [
     ['popover targets the folded chip label', bubblePopover.attr === TARGET_LABEL],
+    ['sent-bubble popover uses past-tense hint', bubblePopover.hint.includes('模型已收到以下完整内容')],
+    ['sent-bubble popover shows sticky-note comment banner', bubblePopover.note.includes(FIRST_COMMENT)],
     ['popover body has the selector line', bubblePopover.text.includes(TARGET_HEADING)],
     ['popover body has the html fence', bubblePopover.text.includes(bubbleFence)],
     ['popover body has the styles line', bubblePopover.text.includes('- Styles: ')],
@@ -2101,9 +2184,9 @@ async function main() {
     };
   })()`)), { timeout: 25_000, label: 'conversation title after send' });
   facts.title = titleFacts;
-  const readableTitle = titleFacts.candidates.filter((entry) => entry.text.includes('Selected element'));
+  const readableTitle = titleFacts.candidates.filter((entry) => entry.text.includes('Element #1:') || entry.text.includes('Element:'));
   if (titleFacts.leaked) throw new StepFailure(`raw sentinel leaked into readable UI text: ${JSON.stringify(titleFacts.candidates).slice(0, 900)}`);
-  if (readableTitle.length === 0) throw new StepFailure(`conversation title does not show the readable "> Selected element: " prefix; candidates: ${JSON.stringify(titleFacts.candidates).slice(0, 900)}`);
+  if (readableTitle.length === 0) throw new StepFailure(`conversation title does not show the readable "> Element: " prefix; candidates: ${JSON.stringify(titleFacts.candidates).slice(0, 900)}`);
   record('session-title-readable', 'PASS', `session title reads "${readableTitle[0].text.slice(0, 90)}" (no raw sentinel in the UI)`);
 
   // ---- 21. plain-text regression in the SAME composer ------------------

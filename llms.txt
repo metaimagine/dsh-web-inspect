@@ -1,22 +1,23 @@
 # dsh-web-inspect
 
-> Element inspector for the DeepSeek Harness (DSH) web UI. In the right-sidebar HTML preview,
-> hover to highlight an element, click to select it, and the element's context is inserted into
-> the current session input as a folded reference chip (not auto-sent).
+> Element inspector and inline comment pins for the DeepSeek Harness (DSH) web UI. In the
+> right-sidebar HTML preview, hover to highlight an element (with box model and ↑/↓ parent-child
+> navigation), click to leave an inline comment on it, and the comment plus element context is
+> immediately inserted into the current session input as a folded reference chip (never auto-sent).
 
-- Kind: DSH Web client plugin (browser half only; host half is an empty `apply()`).
+- Kind: DSH Web client plugin (browser half + bundled skill provider).
 - Install: `dsh plugin --profile web add dsh-web-inspect`; then refresh the page (no `dsh web` restart).
 - Use when: the user points at a specific element of an `.html`/`.htm` page previewed in the DSH
   right sidebar and the task needs its selector / HTML / box / computed styles (resize, recolor,
-  restyle, move it).
+  restyle, move it) or leaves inline element comments across the page.
 - Do NOT use for: whole-page redesign, tests/builds/app runs, Markdown/PDF/image previews, quoting a
   text passage (use the official quote feature), or JS runtime / console / network debugging.
-- What an agent gets: a folded chip in the composer; on send the model receives English Markdown
-  starting with `> Selected element: <selector> (<tag#id.class>, W×H)`, then an HTML snippet,
-  `- Text:`, `- Styles:` (non-default computed styles), `- Clues:` (`data-*` / `aria-*` hints),
-  `- Positioned ancestor:`, and `- Source:` (absolute path of the previewed file, or `- URL:` for
-  an http(s) preview) so you can open the document instead of guessing. Nothing is auto-sent — the
-  user reviews first.
+- What an agent gets: folded numbered chips (`<#1 tag#id>`) in the composer; on send the model
+  receives English Markdown starting with `> Element #N: <selector> (<tag#id.class>, W×H)`, optional
+  `- Comment:` with the user's inline note, then an HTML snippet, `- Text:`, `- Styles:` (non-default
+  computed styles), `- Clues:` (`data-*` / `aria-*` hints), `- Positioned ancestor:`, and `- Source:`
+  (absolute path of the previewed file, or `- URL:` for an http(s) preview) so you can open the
+  document instead of guessing. Nothing is auto-sent — the user reviews first.
 - Safety: the preview iframe is opaque-origin (`sandbox="allow-scripts"`), the inspector runtime is
   injected into the srcdoc document, and app↔preview communication is `postMessage` only; the app
   never reads `contentDocument`.

@@ -101,13 +101,13 @@ dsh plugin --profile web list   # or: ls ~/.dsh/profiles/web/node_modules | grep
 ## Quickstart
 
 1. Open an HTML file in the right sidebar (the workspace file tree → click the file).
-2. Click **Inspect element** in the preview tab header.
-3. Hover the page: the element under the cursor is outlined, with a `tag#id.class 618×48` tooltip
-   (the size is the element's current rendered box, so it changes with the viewport width).
-4. Click: a chip like `<div.topbar>` appears in the message input (not sent).
-5. Click the chip to review the full context; press `Esc` to leave inspect mode.
-6. Add your intent in plain language and send. The message bubble keeps the folded chip, and the model
-   receives the full context.
+2. Click **Inspect element** in the preview tab header (or press `Alt+Shift+C`).
+3. Hover the page: the element under the cursor is outlined with its padding/margin box model and a `div.topbar 618×48` tooltip. Use `↑` / `↓` or `Alt+wheel` to step to parent or child nodes.
+4. **Click any element to open a comment box**, write your note (or leave it empty for a plain reference), and press `Enter` or click **Add Comment**:
+   - The comment **immediately lands in the composer as a folded chip** (`<#1 div.topbar>`, never auto-sent), while leaving a numbered comment pin on the element.
+   - Inspect mode stays active so you can click straight through multiple elements in a row. Click any pin on the page to edit (updates its chip in place) or delete it.
+5. Hover a chip to cross-highlight its element and pin in the preview; click it to view the comment and full context or copy the selector; press `Esc` to exit inspect mode.
+6. Add any overall intent and send. The bubble stays folded, the model receives every comment with full element context, and sent pins automatically clear from the preview.
 
 <p align="center">
 <img src="assets/howto.png?v=20261123" alt="Annotated walkthrough: 1 Inspect element in the preview header, 2 a hovered div.topbar outlined with a div.topbar 618x48 tooltip, 3 the folded div.topbar chip sitting in the composer" width="1100">
@@ -176,7 +176,9 @@ tooltip `button#shape-round 44×30`; click it. One folded chip appears in the co
 review exactly what the model will receive:
 
 ````text
-> Selected element: #shape-round (button#shape-round, 44×30)
+> Element #1: #shape-round (button#shape-round, 44×30)
+
+- Comment: Round corners to 12px and lighten the background slightly
 
 ```html
 <button id="shape-round" aria-pressed="false">圆角</button>
@@ -187,8 +189,6 @@ review exactly what the model will receive:
 - Clues: `aria-pressed="false"`
 - Positioned ancestor: `body > header:nth-of-type(1)` (position: relative)
 - Source: /Users/you/Projects/design/apple-square.html
-
-(Add what you want changed about this element here)
 ````
 
 The block is always English — the reader is the agent, not the human who clicked — and the element's own text
@@ -204,7 +204,7 @@ restyle that exact button without re-reading the whole page.
 ### 3. Send once, keep the transcript readable
 
 After sending, the transcript keeps a single folded chip instead of a wall of Markdown, and the session
-title stays human-readable (`> Selected element: #shape-round (…`). The model still receives the full
+title stays human-readable (`> Element: #shape-round (…`). The model still receives the full
 selector, HTML, box, styles and source path.
 
 ## How it differs

@@ -1,7 +1,7 @@
 {
   "name": "dsh-web-inspect",
-  "version": "0.2.1",
-  "description": "Element inspector for the DSH (DeepSeek Harness) web UI: hover-highlight any element in the right-sidebar HTML preview, click to select, and send its selector, HTML and computed styles to the current AI session as a folded reference chip.",
+  "version": "0.3.0",
+  "description": "Element inspector & inline comment pins for the DSH (DeepSeek Harness) web UI: hover-highlight elements in the right-sidebar HTML preview, leave comments right on elements, and auto-insert their selector, comment, HTML and computed styles into the current AI session as folded reference chips.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
